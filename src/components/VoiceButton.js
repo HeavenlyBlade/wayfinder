@@ -61,9 +61,9 @@ export default function VoiceButton({ onDestinationResolved, lang = 'en', style 
   // ── Button tap handler ────────────────────────────────────────────────────
   function handlePress() {
     if (state === 'idle' || state === 'done' || state === 'error') {
-      reset().then(() => startRecording(lang === 'fil' ? 'fil' : 'en'));
+      reset().then(() => startRecording(null));
     } else if (state === 'recording') {
-      stopRecording(lang === 'fil' ? 'fil' : 'en');
+      stopRecording(null);
     }
     // 'processing' — ignore taps, let it finish
   }
