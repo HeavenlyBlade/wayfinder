@@ -172,25 +172,11 @@ export default function ARScreen({ route, navigation }) {
     const hardcoded = getHardcodedRoute(destinationId);
     if (hardcoded && hardcoded.length >= 2) {
       waypoints = hardcoded;
-    } else {
-      // ── 2. Fall back to A* on campusGraph ──────────────────────────────
-      const startNode = nearestNode(loc.lat, loc.lng);
-      const pathIds = aStar(startNode, destinationId);
-      waypoints = pathIds.length > 0 ? getWaypoints(pathIds) : [];
-    }
 
-    if (!waypoints || waypoints.length === 0) {
-      const dest = NODES[destinationId];
-      waypoints = dest
-        ? [{ lat: loc.lat, lng: loc.lng }, { lat: dest.lat, lng: dest.lng }]
-        : [];
-    }
-
-    // ── 3. Find the segment the user is closest to and slice from there ───
-    // For each segment A→B, find the nearest point on that segment to the user.
-    // We pick the segment whose closest point is nearest, then start from A.
-    // This is better than snapping to the nearest node — it handles mid-segment starts.
-    if (waypoints.length >= 2) {
+      // Find the segment the user is closest to and slice from there,
+      // then prepend the user's actual GPS position so the route always
+      // starts from where the user stands (no gate U-turn for users
+      // already inside campus).
       let bestSegIdx = 0;
       let bestSegDist = Infinity;
 
@@ -211,11 +197,20 @@ export default function ARScreen({ route, navigation }) {
         if (d < bestSegDist) { bestSegDist = d; bestSegIdx = i; }
       }
 
-      // If user is ahead of the first segment (already inside campus), slice.
-      // Keep the full route if user is at or near the very start.
-      if (bestSegIdx > 0) {
-        waypoints = waypoints.slice(bestSegIdx);
-      }
+      waypoints = waypoints.slice(bestSegIdx);
+      waypoints = [{ lat: loc.lat, lng: loc.lng }, ...waypoints];
+    } else {
+      // ── 2. Fall back to A* on campusGraph ──────────────────────────────
+      const startNode = nearestNode(loc.lat, loc.lng);
+      const pathIds = aStar(startNode, destinationId);
+      waypoints = pathIds.length > 0 ? getWaypoints(pathIds) : [];
+    }
+
+    if (!waypoints || waypoints.length === 0) {
+      const dest = NODES[destinationId];
+      waypoints = dest
+        ? [{ lat: loc.lat, lng: loc.lng }, { lat: dest.lat, lng: dest.lng }]
+        : [];
     }
 
     activeSegIdxRef.current = 0;
