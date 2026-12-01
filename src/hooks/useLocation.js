@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import * as Location from 'expo-location';
 import { Magnetometer, Gyroscope, Accelerometer } from 'expo-sensors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { KalmanFilter } from '../utils/kalmanFilter';
+import { distanceTo } from '../utils/arMath';
 
 // Number of magnetometer samples to average for heading smoothness.
 const HEADING_SAMPLES = 8;
@@ -41,6 +43,60 @@ const GPS_BUFFER_SIZE = 3;
 const COURSE_MIN_SPEED  = 0.5;  // m/s — below this: magnetometer only
 const COURSE_FULL_SPEED = 1.2;  // m/s — above this: GPS course fully trusted
 
+// GPS Validation Pipeline — 3-stage filtering to reject bad fixes
+// Stage 1: Accuracy gate (reject fixes with poor accuracy)
+// Stage 2: Speed sanity check (reject teleport spikes)
+// Stage 3: Kalman smoothing (apply to remaining valid fixes)
+function validateAndFilterGPS(newLocation, lastLocation, kalmanFilter) {
+  const accuracy = newLocation.coords.accuracy ?? 999;
+  
+  // ── STAGE 1: Accuracy Gate ──
+  // Reject fixes with poor accuracy (multipath errors, weak signal)
+  if (accuracy === null || accuracy > 30) {
+    console.log('[GPS] Rejected: accuracy too poor', accuracy);
+    return null;
+  }
+  
+  // ── STAGE 2: Speed Sanity Check ──
+  // Reject impossible speed changes (GPS "teleports" near buildings)
+  if (lastLocation) {
+    const timeDelta = (newLocation.timestamp - lastLocation.timestamp) / 1000; // seconds
+    if (timeDelta > 0) {
+      const distance = distanceTo(
+        newLocation.coords.latitude,
+        newLocation.coords.longitude,
+        lastLocation.lat,
+        lastLocation.lng
+      ); // meters
+      const speed = distance / timeDelta; // m/s
+      
+      // 8 m/s = ~29 km/h, way too fast for walking (even running is ~3-4 m/s)
+      if (speed > 8) {
+        console.log('[GPS] Rejected: impossible speed', speed.toFixed(1), 'm/s');
+        return null;
+      }
+    }
+  }
+  
+  // ── STAGE 3: Kalman Filtering ──
+  // Apply Kalman filter to smooth remaining valid fixes
+  const filtered = kalmanFilter.update(
+    newLocation.coords.latitude,
+    newLocation.coords.longitude,
+    accuracy,
+    newLocation.timestamp
+  );
+  
+  return {
+    lat: filtered.lat,
+    lng: filtered.lng,
+    altitude: newLocation.coords.altitude ?? 0,
+    speed: newLocation.coords.speed ?? 0,
+    accuracy: accuracy,
+    timestamp: newLocation.timestamp,
+  };
+}
+
 // Compute smoothed lat/lng with exponential recency weighting:
 // Most recent fix gets the highest weight so pedestrian position does not lag behind.
 function smoothedPosition(buffer) {
@@ -75,6 +131,10 @@ export default function useLocation() {
   const headingSubRef = useRef(null);
   const magRef        = useRef(null);
   const headingBuf    = useRef([]);
+  
+  // Kalman filter for GPS smoothing
+  const kalmanFilterRef = useRef(new KalmanFilter());
+  const lastLocationRef = useRef(null);  // For speed sanity check
 
   // GPS smoothing buffer — stores { lat, lng, altitude, accuracy }
   const gpsBufRef        = useRef([]);
@@ -124,24 +184,28 @@ export default function useLocation() {
         accuracy: Location.Accuracy.High,
       });
       if (active) {
-        const acc = pos.coords.accuracy ?? 999;
-        const buf = gpsBufRef.current;
-        buf.push({ lat: pos.coords.latitude, lng: pos.coords.longitude, altitude: pos.coords.altitude ?? 0, accuracy: acc });
-        if (buf.length > GPS_BUFFER_SIZE) buf.shift();
-        const smoothed = smoothedPosition(buf);
-        if (smoothed) {
-          const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0, speed: 0 };
-          locationRef.current = loc;
-          setLocation(loc);
+        const validated = validateAndFilterGPS(pos, lastLocationRef.current, kalmanFilterRef.current);
+        if (validated) {
+          lastLocationRef.current = validated;
+          const acc = validated.accuracy;
+          const buf = gpsBufRef.current;
+          buf.push({ lat: validated.lat, lng: validated.lng, altitude: validated.altitude, accuracy: acc });
+          if (buf.length > GPS_BUFFER_SIZE) buf.shift();
+          const smoothed = smoothedPosition(buf);
+          if (smoothed) {
+            const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: validated.altitude, speed: 0 };
+            locationRef.current = loc;
+            setLocation(loc);
+          }
+          // Warm-up gate: first fix with accuracy <= 15m clears the timer
+          if (acc <= 15 && !gpsReadyRef.current) {
+            gpsReadyRef.current = true;
+            setGpsReady(true);
+            if (warmupTimerRef.current) { clearTimeout(warmupTimerRef.current); warmupTimerRef.current = null; }
+          }
+          // Quality
+          setGpsQuality(acc <= 10 ? 'good' : acc <= 20 ? 'fair' : 'poor');
         }
-        // Warm-up gate: first fix with accuracy <= 15m clears the timer
-        if (acc <= 15 && !gpsReadyRef.current) {
-          gpsReadyRef.current = true;
-          setGpsReady(true);
-          if (warmupTimerRef.current) { clearTimeout(warmupTimerRef.current); warmupTimerRef.current = null; }
-        }
-        // Quality
-        setGpsQuality(acc <= 10 ? 'good' : acc <= 20 ? 'fair' : 'poor');
       }
 
       subRef.current = await Location.watchPositionAsync(
@@ -153,8 +217,12 @@ export default function useLocation() {
         pos => {
           if (pos.coords.accuracy > 35) return; // accept fixes up to 35m (campus building proximity)
           if (active) {
-            const acc   = pos.coords.accuracy;
-            const speed = pos.coords.speed ?? 0;
+            const validated = validateAndFilterGPS(pos, lastLocationRef.current, kalmanFilterRef.current);
+            if (!validated) return; // Validation failed — skip this fix
+            
+            lastLocationRef.current = validated;
+            const acc   = validated.accuracy;
+            const speed = validated.speed;
             const course = pos.coords.heading; // 0–360 true north, or -1 when stationary
 
             // Store GPS course when moving; clear when stationary
@@ -168,11 +236,11 @@ export default function useLocation() {
 
             // Add to rolling buffer and compute weighted average
             const buf = gpsBufRef.current;
-            buf.push({ lat: pos.coords.latitude, lng: pos.coords.longitude, altitude: pos.coords.altitude ?? 0, accuracy: acc });
+            buf.push({ lat: validated.lat, lng: validated.lng, altitude: validated.altitude, accuracy: acc });
             if (buf.length > GPS_BUFFER_SIZE) buf.shift();
             const smoothed = smoothedPosition(buf);
             if (smoothed) {
-              const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0, speed };
+              const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: validated.altitude, speed };
               locationRef.current = loc;
               setLocation(loc);
             }

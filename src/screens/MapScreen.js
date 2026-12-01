@@ -16,6 +16,7 @@ import { BUILDINGS }    from "../constants/buildings";
 import { NODES }        from "../constants/campusGraph";
 import { distanceTo }   from "../utils/arMath";
 import { aStar, getWaypoints, nearestNode } from "../utils/pathfinding";
+import { snapToRoute, findNearestSegment } from "../utils/routeSnapping";
 import { fetchRoute }   from "../services/api";
 import { getHardcodedRoute } from "../constants/hardcodedRoutes";
 import StatusChips      from "../components/StatusChips";
@@ -149,12 +150,27 @@ export default function MapScreen({ navigation, route }) {
   const [searchVisible,    setSearchVisible]    = useState(false);
   const [routeWaypoints,   setRouteWaypoints]   = useState(null);
   const [roomBanner,       setRoomBanner]       = useState(null); // { room, floor, floorLabel, buildingName }
+  const [activeSegmentIndex, setActiveSegmentIndex] = useState(0);  // Track active segment for snapping
 
   const panelRef  = useRef(null);
 
   const { settings }               = useSettings();
   const lang = settings?.language ?? "en";
   const { location: userLocation, gpsQuality } = useLocation();
+
+  // Apply route snapping to displayed chevron position
+  const displayLocation = React.useMemo(() => {
+    if (!userLocation) return null;
+    if (!routeWaypoints || routeWaypoints.length < 2) return userLocation;
+    
+    // Snap user position to active route segment
+    const snapped = snapToRoute(userLocation, routeWaypoints, activeSegmentIndex, 15);
+    
+    // Return snapped position for display, but keep original for logic
+    return snapped.snapped
+      ? { lat: snapped.lat, lng: snapped.lng }
+      : userLocation;
+  }, [userLocation, routeWaypoints, activeSegmentIndex]);
 
   // ── Building selection helpers ────────────────────────────────────────────
   const selectBuilding = useCallback((buildingId, building) => {
@@ -197,6 +213,15 @@ export default function MapScreen({ navigation, route }) {
     if (d < ARRIVAL_DIST) setRouteWaypoints(null);
   }, [userLocation, selectedBuilding]);
 
+  // ── Track active segment for route snapping ───────────────────────────────
+  useEffect(() => {
+    if (!userLocation || !routeWaypoints || routeWaypoints.length < 2) return;
+    
+    // Find nearest segment to user position
+    const nearestIdx = findNearestSegment(userLocation, routeWaypoints);
+    setActiveSegmentIndex(nearestIdx);
+  }, [userLocation, routeWaypoints]);
+
   // ── Start navigation — always launches AR ────────────────────────────────
   const startNavigation = useCallback(async (building) => {
     closeCard();
@@ -233,7 +258,7 @@ export default function MapScreen({ navigation, route }) {
       <CampusMap
         style={StyleSheet.absoluteFill}
         selectedId={selectedPolygonId}
-        userLocation={userLocation}
+        userLocation={displayLocation}
         routeWaypoints={routeWaypoints}
         onPressBuilding={(id) => {
           const building = BUILDINGS[id];

@@ -15,6 +15,7 @@ import { StatusBar } from "expo-status-bar";
 import useLocation from "../hooks/useLocation";
 import { bearingTo, distanceTo, projectOnSegment, getLookaheadPoint } from "../utils/arMath";
 import { aStar, getWaypoints, nearestNode } from "../utils/pathfinding";
+import { snapToRoute } from "../utils/routeSnapping";
 import { getHardcodedRoute } from "../constants/hardcodedRoutes";
 import { getIndoorStatus, TWO_STAIRCASE_BUILDINGS } from "../utils/indoorDetection";
 import { NODES } from "../constants/campusGraph";
@@ -433,6 +434,24 @@ export default function ARScreen({ route, navigation }) {
 
   const isLoading = !gpsReady || !location || !routeReady;
 
+  // Apply route snapping for AR arrow display (keeps arrow on path visually)
+  // Use raw location for logic (progression, arrival, off-path detection)
+  const displayLocation = React.useMemo(() => {
+    if (!location) return null;
+    if (!routeReady || waypointsRef.current.length < 2) return location;
+    
+    const snapped = snapToRoute(
+      location,
+      waypointsRef.current,
+      activeSegIdxRef.current,
+      15  // 15m tolerance
+    );
+    
+    return snapped.snapped
+      ? { lat: snapped.lat, lng: snapped.lng }
+      : location;
+  }, [location, routeReady]);
+
   return (
     <View style={s.fill}>
       <StatusBar style="light" hidden />
@@ -443,7 +462,7 @@ export default function ARScreen({ route, navigation }) {
         angleDiff={nextAngle}
         heading={heading}
         waypoints={orbTrailRef.current.slice(0, 5)}
-        userLocation={location}
+        userLocation={displayLocation}
         arrived={arrived}
       />
 
