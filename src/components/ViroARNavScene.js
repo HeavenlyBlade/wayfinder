@@ -13,6 +13,9 @@
 // onTrackingUpdated: compare state to numeric constants 3 and 2.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Destination pin rendering: set to false if field testing shows rendering issues on some Android devices
+const USE_SIMPLE_PIN = false;
+
 import React, { useState, useRef, useEffect } from "react";
 import { Platform } from "react-native";
 import {
@@ -142,7 +145,42 @@ function NavigationArrow({ position, rotation }) {
 // ── GPS-projected destination pin ────────────────────────────────────────────
 // Gold pin placed at destination's AR position. Shown only when ≤40m away.
 // Built from ViroBox only: vertical shaft + diamond arrowhead pointing down.
+//
+// CURRENT IMPLEMENTATION: Nested rotated ViroBox components
+//   - Vertical shaft (ViroBox)
+//   - Diamond arrowhead (ViroBox rotated 45° on Z axis)
+//   - Glow halo (ViroBox)
+//
+// FALLBACK: If field testing shows rendering issues on some Android devices,
+// toggle USE_SIMPLE_PIN = true to switch to simplified sphere-based pin:
+//   - Single ViroSphere for the pin head
+//   - Single ViroBox for the shaft
+//   - No rotation or nested components
 function DestinationPin({ pos }) {
+  if (USE_SIMPLE_PIN) {
+    // Simplified fallback implementation for compatibility
+    return (
+      <ViroNode
+        position={pos}
+        animation={{ name: "pinBob", run: true, loop: true }}
+      >
+        {/* Pin head — simple sphere */}
+        <ViroSphere
+          radius={0.15}
+          position={[0, 0.1, 0]}
+          materials={["pinGold"]}
+        />
+        {/* Vertical shaft */}
+        <ViroBox
+          scale={[0.07, 0.4, 0.07]}
+          position={[0, -0.15, 0]}
+          materials={["pinGold"]}
+        />
+      </ViroNode>
+    );
+  }
+
+  // Current implementation with nested rotated boxes
   return (
     <ViroNode
       position={pos}

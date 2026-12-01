@@ -89,7 +89,10 @@ export default function useVoiceCommand() {
       // append as URL param
     }
 
-    const langParam = language ? `?language=${encodeURIComponent(language)}` : '';
+    // Omit language param entirely for auto-detect (don't pass "null" string)
+    const langParam = (language && language !== 'null' && language !== 'auto') 
+      ? `?language=${encodeURIComponent(language)}` 
+      : '';
 
     // AbortController for 25-second timeout (Vercel cold starts can be slow)
     const controller = new AbortController();

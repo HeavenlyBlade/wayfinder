@@ -101,7 +101,22 @@ function trimRouteToUser(waypoints, userLat, userLng) {
     const d = Math.sqrt(dlat * dlat + dlng * dlng);
     if (d < nearestDist) { nearestDist = d; nearestIdx = i; }
   }
-  return nearestIdx > 0 ? waypoints.slice(nearestIdx) : waypoints;
+  
+  // Trim to nearest segment
+  let trimmed = nearestIdx > 0 ? waypoints.slice(nearestIdx) : waypoints;
+  
+  // Only prepend GPS if user is reasonably close to the route (<=100m)
+  // This prevents creating nonsensical cross-country segments when user is far from campus
+  const distToNearestSeg = nearestDist;
+  if (distToNearestSeg <= 100) {
+    // User is on/near campus — add GPS start for smooth navigation
+    trimmed = [{ lat: userLat, lng: userLng }, ...trimmed];
+  } else {
+    // User is far from campus — use original hardcoded route start
+    console.log('[MapScreen] User >100m from route, using hardcoded start');
+  }
+  
+  return trimmed;
 }
 
 // ── Resolve route waypoints — hardcoded first, then server, then local A* ──

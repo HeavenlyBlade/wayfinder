@@ -93,6 +93,8 @@ export default function useLocation() {
   const magHeadingRef    = useRef(null);
   const lastHeadingStateRef = useRef(0);
   const lastHeadingTimeRef  = useRef(0);
+  const isMovingRef      = useRef(false); // GPS hysteresis state
+  const locationRef      = useRef(null); // Current location for speed access
 
   // Warm-up gate — 12-second fallback timer
   useEffect(() => {
@@ -128,7 +130,9 @@ export default function useLocation() {
         if (buf.length > GPS_BUFFER_SIZE) buf.shift();
         const smoothed = smoothedPosition(buf);
         if (smoothed) {
-          setLocation({ lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0 });
+          const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0, speed: 0 };
+          locationRef.current = loc;
+          setLocation(loc);
         }
         // Warm-up gate: first fix with accuracy <= 15m clears the timer
         if (acc <= 15 && !gpsReadyRef.current) {
@@ -168,7 +172,9 @@ export default function useLocation() {
             if (buf.length > GPS_BUFFER_SIZE) buf.shift();
             const smoothed = smoothedPosition(buf);
             if (smoothed) {
-              setLocation({ lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0 });
+              const loc = { lat: smoothed.lat, lng: smoothed.lng, altitude: pos.coords.altitude ?? 0, speed };
+              locationRef.current = loc;
+              setLocation(loc);
             }
             // Warm-up gate: first fix with accuracy <= 15m clears the timer
             if (acc <= 15 && !gpsReadyRef.current) {
@@ -254,9 +260,20 @@ export default function useLocation() {
       // so the blend never snaps across the 0°/360° boundary.
       function blendWithGpsCourse(magHeading) {
         const gpsCourse = gpsCourseRef.current;
-        if (gpsCourse === null) return magHeading; // stationary: magnetometer only
+        const speed = locationRef.current?.speed ?? 0;
+        
+        // Hysteresis: require speed to exceed upper threshold to enable blending,
+        // then require it to drop below lower threshold to disable
+        if (speed > COURSE_FULL_SPEED && !isMovingRef.current) {
+          isMovingRef.current = true;
+        } else if (speed < COURSE_MIN_SPEED && isMovingRef.current) {
+          isMovingRef.current = false;
+        }
+        
+        if (!isMovingRef.current || gpsCourse === null || gpsCourse === undefined) {
+          return magHeading;
+        }
 
-        const speed = gpsCourseRef._speed ?? COURSE_MIN_SPEED;
         const t = Math.min(1, Math.max(0,
           (speed - COURSE_MIN_SPEED) / (COURSE_FULL_SPEED - COURSE_MIN_SPEED)
         ));
