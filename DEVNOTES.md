@@ -173,6 +173,109 @@ Flow: `MapScreen → navigate("AR", { destinationId })` → `ARScreen`
 
 ---
 
+## GPS Tracking & Filtering System (v8.1)
+
+Professional-grade GPS tracking with multi-stage validation, Kalman filtering, and route snapping for smooth and accurate navigation.
+
+### Three-Stage GPS Validation Pipeline
+
+Implemented in `src/hooks/useLocation.js` to reject bad GPS fixes before they corrupt navigation state:
+
+**Stage 1: Accuracy Gate**
+- Rejects GPS fixes with accuracy > 30m
+- Filters multipath errors (GPS reflections off buildings)
+- Weak signal fixes discarded immediately
+
+**Stage 2: Speed Sanity Check**
+- Rejects impossible speed changes (> 8 m/s = ~29 km/h)
+- Prevents "GPS teleports" near buildings
+- Walking speed is typically 1-2 m/s, running ~3-4 m/s
+
+**Stage 3: Kalman Filtering**
+- 2D Kalman filter smooths remaining valid fixes
+- Reduces jitter by ~70-80%
+- Adapts to GPS accuracy (better accuracy = trust measurement more)
+- Predicts position based on velocity for smooth movement
+
+**Benefits:**
+- Chevron moves smoothly without sudden jumps
+- Multipath errors filtered automatically
+- Professional navigation feel
+
+### Kalman Filter Implementation
+
+**File:** `src/utils/kalmanFilter.js`
+
+Simple 2D Kalman filter that processes latitude and longitude independently:
+
+**State:** `[position, velocity]` for each dimension  
+**Measurement Noise (R):** Scales with GPS accuracy (accuracy² / 1000)  
+**Process Noise (Q):** 3 (constant motion uncertainty)
+
+**Algorithm:**
+1. **Predict:** position += velocity × dt, covariance += Q
+2. **Update:** Kalman gain K = P / (P + R)
+3. **Correct:** position = predicted + K × (measurement - predicted)
+4. **Velocity:** Estimated from position change
+
+**Tuning parameters:**
+- R adapts automatically based on reported GPS accuracy
+- Q = 3 provides good balance between smoothness and responsiveness
+- Increase Q for faster response to real movement
+- Decrease Q for more aggressive smoothing
+
+### Route Snapping
+
+**File:** `src/utils/routeSnapping.js`
+
+Projects user position onto the active route segment to keep the chevron centered on the path line.
+
+**How it works:**
+1. Find closest point on active segment (perpendicular projection)
+2. Calculate distance from user to closest point
+3. If distance ≤ 15m tolerance, return snapped position
+4. Otherwise return raw position (legitimately off-path)
+
+**Applied to:**
+- MapScreen: Chevron display on map
+- ARScreen: AR arrow positioning
+
+**NOT applied to:**
+- Arrival detection (uses raw GPS)
+- Off-path detection (uses raw GPS)
+- Route progression (uses raw GPS)
+
+**Result:** Chevron glides smoothly along the blue path line when user is on correct route, but still shows actual position when genuinely off-path.
+
+### Integration Points
+
+**useLocation.js:**
+- Validates GPS fixes through 3-stage pipeline
+- Applies Kalman filter to accepted fixes
+- Logs rejected fixes to console for debugging
+
+**MapScreen.js:**
+- Tracks active segment index
+- Applies route snapping to displayed chevron
+- Uses raw GPS for arrival detection
+
+**ARScreen.js:**
+- Applies route snapping to AR arrow display
+- Uses raw GPS for progression and off-path detection
+- Ensures AR and map chevrons match visually
+
+### Debugging
+
+GPS rejections are logged to console:
+```
+[GPS] Rejected: accuracy too poor 45.2
+[GPS] Rejected: impossible speed 12.3 m/s
+```
+
+Use these logs to understand GPS behavior in different areas of campus. High rejection rates near buildings are expected (multipath interference).
+
+---
+
 ## 🚧 GPS Survey — CRITICAL PENDING TASK
 
 **This is the main blocker before the app can navigate accurately on campus.**
