@@ -37,24 +37,32 @@ export class KalmanFilter {
    * @returns {{lat: number, lng: number}} Filtered position
    */
   update(lat, lng, accuracy = 10, timestamp = Date.now()) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return this.lat !== null ? { lat: this.lat, lng: this.lng } : { lat: 0, lng: 0 };
+    }
+
+    const ts = Number.isFinite(timestamp) ? timestamp : Date.now();
+    const safeAccuracy = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 10;
+
     // Handle initial state
     if (this.lat === null) {
       this.lat = lat;
       this.lng = lng;
-      this.lastTimestamp = timestamp;
+      this.lastTimestamp = ts;
       return { lat: this.lat, lng: this.lng };
     }
 
     // Calculate time delta
-    const dt = this.lastTimestamp ? (timestamp - this.lastTimestamp) / 1000 : 0.1;
-    this.lastTimestamp = timestamp;
+    const rawDt = this.lastTimestamp !== null ? (ts - this.lastTimestamp) / 1000 : 0.1;
+    const dt = Number.isFinite(rawDt) ? rawDt : 0.1;
+    this.lastTimestamp = ts;
 
     // Clamp dt to reasonable bounds (prevent huge jumps on app resume)
     const dtClamped = Math.min(Math.max(dt, 0.1), 2.0);
 
     // Measurement noise scales with reported GPS accuracy
     // Better accuracy = trust measurement more
-    const R = Math.pow(accuracy, 2) / 1000;
+    const R = Math.pow(safeAccuracy, 2) / 1000;
 
     // ── PREDICT STEP ──
     // State prediction: position += velocity * dt

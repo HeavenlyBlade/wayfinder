@@ -49,11 +49,13 @@ const COURSE_FULL_SPEED = 1.2;  // m/s — above this: GPS course fully trusted
 // Stage 2: Speed sanity check (reject teleport spikes)
 // Stage 3: Kalman smoothing (apply to remaining valid fixes)
 function validateAndFilterGPS(newLocation, lastLocation, kalmanFilter) {
+  if (!newLocation?.coords) return null;
   const accuracy = newLocation.coords.accuracy ?? 999;
+  const timestamp = Number.isFinite(newLocation.timestamp) ? newLocation.timestamp : Date.now();
   
   // ── STAGE 1: Accuracy Gate ──
   // Reject fixes with poor accuracy (multipath errors, weak signal)
-  if (accuracy === null || accuracy > 30) {
+  if (!Number.isFinite(accuracy) || accuracy > 30) {
     console.log('[GPS] Rejected: accuracy too poor', accuracy);
     return null;
   }
@@ -61,7 +63,7 @@ function validateAndFilterGPS(newLocation, lastLocation, kalmanFilter) {
   // ── STAGE 2: Speed Sanity Check ──
   // Reject impossible speed changes (GPS "teleports" near buildings)
   if (lastLocation) {
-    const timeDelta = (newLocation.timestamp - lastLocation.timestamp) / 1000; // seconds
+    const timeDelta = (timestamp - lastLocation.timestamp) / 1000; // seconds
     if (timeDelta > 0) {
       const distance = distanceTo(
         newLocation.coords.latitude,
@@ -85,7 +87,7 @@ function validateAndFilterGPS(newLocation, lastLocation, kalmanFilter) {
     newLocation.coords.latitude,
     newLocation.coords.longitude,
     accuracy,
-    newLocation.timestamp
+    timestamp
   );
   
   return {
@@ -94,7 +96,7 @@ function validateAndFilterGPS(newLocation, lastLocation, kalmanFilter) {
     altitude: newLocation.coords.altitude ?? 0,
     speed: newLocation.coords.speed ?? 0,
     accuracy: accuracy,
-    timestamp: newLocation.timestamp,
+    timestamp,
   };
 }
 

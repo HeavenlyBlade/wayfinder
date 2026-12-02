@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -400,6 +400,24 @@ export default function ARScreen({ route, navigation }) {
       ? destinationId.charAt(0).toUpperCase() + destinationId.slice(1).replace(/_/g, " ")
       : "Destination");
 
+  // Apply route snapping for AR arrow display (keeps arrow on path visually).
+  // Must stay above all conditional returns to satisfy React's Rules of Hooks.
+  const displayLocation = useMemo(() => {
+    if (!location) return null;
+    if (!routeReady || waypointsRef.current.length < 2) return location;
+
+    const snapped = snapToRoute(
+      location,
+      waypointsRef.current,
+      activeSegIdxRef.current,
+      15  // 15m tolerance
+    );
+
+    return snapped.snapped
+      ? { lat: snapped.lat, lng: snapped.lng }
+      : location;
+  }, [location, routeReady, orbVersion]);
+
   // ── Permission gates ──────────────────────────────────────────────────────
   if (!permission) return <View style={s.fill} />;
 
@@ -433,24 +451,6 @@ export default function ARScreen({ route, navigation }) {
   }
 
   const isLoading = !gpsReady || !location || !routeReady;
-
-  // Apply route snapping for AR arrow display (keeps arrow on path visually)
-  // Use raw location for logic (progression, arrival, off-path detection)
-  const displayLocation = React.useMemo(() => {
-    if (!location) return null;
-    if (!routeReady || waypointsRef.current.length < 2) return location;
-    
-    const snapped = snapToRoute(
-      location,
-      waypointsRef.current,
-      activeSegIdxRef.current,
-      15  // 15m tolerance
-    );
-    
-    return snapped.snapped
-      ? { lat: snapped.lat, lng: snapped.lng }
-      : location;
-  }, [location, routeReady]);
 
   return (
     <View style={s.fill}>

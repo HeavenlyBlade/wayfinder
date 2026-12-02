@@ -55,7 +55,7 @@ export default function StatusChips({ quality, compassQuality, lang }) {
   return (
     <View style={s.row}>
       <Chip color={gpsColor} label={gpsLabel} />
-      {compassQuality && <Chip color={compColor} label={compLabel} />}
+      {Boolean(compassQuality) && <Chip color={compColor} label={compLabel} />}
     </View>
   );
 }
