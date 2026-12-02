@@ -41,9 +41,9 @@ const TUTORIAL_STEPS = [
       "Tap the search bar to find any building, office, or room on campus by name.",
   },
   {
-    title: "Open Campus Map",
+    title: "Open Campus Map & Voice AI",
     message:
-      "Tap the green button to open the interactive campus map. You can see all buildings and your live location.",
+      "Tap the green button to open the interactive campus map, view your live location, or ask the AI voice assistant where to go.",
   },
   {
     title: "AR Navigation",

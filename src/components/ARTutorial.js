@@ -2,7 +2,7 @@
 // WAYFINDER — AR Navigation Tutorial
 //
 // Shown once when the user opens AR navigation for the first time.
-// A 3-step walkthrough of the split-screen layout.
+// A 4-step walkthrough of the full-screen AR navigation layout.
 // Persisted via AsyncStorage — never shows again after dismissed.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -12,6 +12,7 @@ import {
   Modal, Dimensions, Platform,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { t } from "../constants/i18n";
 
 const { width: W, height: H } = Dimensions.get("window");
 const GREEN    = "#00C853";
@@ -22,15 +23,15 @@ const STEPS = [
   {
     // Step 1 — Overview
     title:   "3D AR Wayfinding",
-    body:    "WAYFINDER displays a 3D green navigation arrow floating directly in front of you in your camera view.\n\nFollow the arrow along the campus walkways to reach your destination.",
+    body:    "WAYFINDER displays a 3D green arrow in your camera view that guides you intersection by intersection along campus walkways.\n\nA gold destination pin appears when you get within 40m.",
     hint:    "Hold your phone upright at chest height as you walk.",
     anchor:  "arrow",
   },
   {
-    // Step 2 — Bearing HUD & Turns
-    title:   "Bearing HUD & Turns",
-    body:    "The arc at the top displays your heading, destination direction, and upcoming turns in real time.\n\nGreen means straight ahead, while amber or red prompts you to turn left or right.",
-    hint:    "Distance to the next waypoint is displayed at the bottom-left.",
+    // Step 2 — Bearing HUD & Distance Readouts
+    title:   "Bearing HUD & Distances",
+    body:    "The top arc shows your heading and upcoming turns in real time (green = straight ahead, amber/red = turn).\n\nThe bottom-left chip shows metres to the next intersection, while the bottom bar shows total remaining distance.",
+    hint:    "Top-right chips show live GPS and Compass signal quality.",
     anchor:  null,
   },
   {
@@ -42,8 +43,8 @@ const STEPS = [
   },
   {
     // Step 4 — Indoor Room Finder
-    title:   "Indoor Directions",
-    body:    "Once you arrive at your destination building, WAYFINDER automatically welcomes you and provides step-by-step indoor directions to your specific room, counter, or office.",
+    title:   "Arrival & Indoor Directions",
+    body:    "Once you arrive near the building entrance, WAYFINDER shows an arrival card with step-by-step indoor directions (and staircase selection for multi-entrance buildings).",
     hint:    "Campus indoor floor maps are stored locally and work offline.",
     anchor:  null,
   },
@@ -121,11 +122,11 @@ export default function ARTutorial({ lang = "en" }) {
                 onPress={() => setStep(s => s - 1)}
                 activeOpacity={0.7}
               >
-                <Text style={s.btnBackText}>← Back</Text>
+                <Text style={s.btnBackText}>{t("tutorial.back", lang)}</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity style={s.btnSkip} onPress={dismiss} activeOpacity={0.7}>
-                <Text style={s.btnSkipText}>Skip</Text>
+                <Text style={s.btnSkipText}>{t("tutorial.skip", lang)}</Text>
               </TouchableOpacity>
             )}
 
@@ -135,7 +136,7 @@ export default function ARTutorial({ lang = "en" }) {
               activeOpacity={0.85}
             >
               <Text style={s.btnNextText}>
-                {isLast ? "Got it!" : "Next →"}
+                {isLast ? t("tutorial.gotIt", lang) : t("tutorial.next", lang)}
               </Text>
             </TouchableOpacity>
           </View>

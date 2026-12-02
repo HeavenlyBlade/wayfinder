@@ -47,6 +47,8 @@ const TRANSLATIONS = {
 
     // ── AR screen ─────────────────────────────────────────────────────────────
     'ar.gpsAcquiring':    'Acquiring GPS signal…',
+    'ar.gpsWeakIndoors':  'Weak GPS signal indoors',
+    'ar.stepOutsideHint': 'Step outside onto a walkway to start AR navigation',
     'ar.plotting':        'Plotting AR path…',
     'ar.pointAhead':      'Point your camera ahead and wait',
     'ar.arrived':         'You have arrived!',
@@ -170,6 +172,8 @@ const TRANSLATIONS = {
 
     // ── AR screen ─────────────────────────────────────────────────────────────
     'ar.gpsAcquiring':    'Kinukuha ang GPS signal…',
+    'ar.gpsWeakIndoors':  'Mahina ang GPS signal sa loob',
+    'ar.stepOutsideHint': 'Lumabas sa walkway para magsimula ang AR navigation',
     'ar.plotting':        'Kinakalkula ang AR path…',
     'ar.pointAhead':      'Ituro ang camera sa harap at maghintay',
     'ar.arrived':         'Nakarating ka na!',

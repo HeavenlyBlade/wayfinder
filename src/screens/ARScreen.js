@@ -506,9 +506,13 @@ export default function ARScreen({ route, navigation }) {
           <View style={s.loadingOverlay}>
             <Text style={s.loadingIcon}>[...]</Text>
             <Text style={s.loadingText}>
-              {!location ? t("ar.gpsAcquiring", lang) : t("ar.plotting", lang)}
+              {!location
+                ? (gpsWarning ? t("ar.gpsWeakIndoors", lang) : t("ar.gpsAcquiring", lang))
+                : t("ar.plotting", lang)}
             </Text>
-            <Text style={s.loadingSub}>{t("ar.pointAhead", lang)}</Text>
+            <Text style={s.loadingSub}>
+              {!location && gpsWarning ? t("ar.stepOutsideHint", lang) : t("ar.pointAhead", lang)}
+            </Text>
           </View>
         )}
 

@@ -25,6 +25,7 @@ import SearchModal      from "../components/SearchModal";
 import BuildingCard     from "../components/BuildingCard";
 import CampusMap        from "../components/CampusMap";
 import VoiceButton      from "../components/VoiceButton";
+import MapTutorial      from "../components/MapTutorial";
 import useLocation      from "../hooks/useLocation";
 import { useSettings }  from "../context/SettingsContext";
 import { t } from "../constants/i18n";
@@ -363,6 +364,9 @@ export default function MapScreen({ navigation, route }) {
           selectBuilding(building.id, building);
         }}
       />
+
+      {/* ── Map Tutorial (first launch only) ── */}
+      <MapTutorial lang={lang} />
     </View>
   );
 }

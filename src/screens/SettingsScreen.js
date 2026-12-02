@@ -147,6 +147,28 @@ export default function SettingsScreen({ navigation }) {
             <View style={s.divider} />
             <ChevronItem
               icon={<IconInfo size={18} color="rgba(255,255,255,0.5)" />}
+              name="Replay Map Tutorial"
+              sub="Show the campus map guide again"
+              onPress={() => {
+                Alert.alert(
+                  "Replay Map Tutorial",
+                  "The campus map guide will appear next time you open the map.",
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Reset",
+                      onPress: async () => {
+                        await AsyncStorage.removeItem("wayfinder_map_tutorial_v1");
+                        Alert.alert("Done", "Map tutorial will appear on your next visit to the map.");
+                      },
+                    },
+                  ]
+                );
+              }}
+            />
+            <View style={s.divider} />
+            <ChevronItem
+              icon={<IconInfo size={18} color="rgba(255,255,255,0.5)" />}
               name={t("settings.tutorial", lang)}
               sub={t("settings.tutorial.sub", lang)}
               onPress={() => {
