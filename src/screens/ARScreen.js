@@ -46,7 +46,7 @@ const PREBEND_WARN_DIST = 15;   // metres — warn before sharp direction change
 const LOOKAHEAD_M_GOOD = 8;    // GPS accuracy ≤ 10m
 const LOOKAHEAD_M_FAIR = 20;   // GPS accuracy 10–25m
 const LOOKAHEAD_M_POOR = 40;   // GPS accuracy > 25m (or unknown)
-const CAPTURE_RADIUS_M = 6;    // metres — snap-to-node capture radius (GPS wobble tolerance)
+const CAPTURE_RADIUS_M = 9;    // metres — snap-to-node capture radius (GPS wobble tolerance)
 const OFF_PATH_M = 25;   // metres cross-track error threshold to trigger re-route
 const OFF_PATH_CONFIRMATIONS = 3;   // consecutive off-path readings before re-route fires
 
@@ -55,6 +55,44 @@ function getLookaheadDist(gpsQuality) {
   if (gpsQuality === 'good') return LOOKAHEAD_M_GOOD;
   if (gpsQuality === 'fair') return LOOKAHEAD_M_FAIR;
   return LOOKAHEAD_M_POOR; // 'poor' or null (not yet determined)
+}
+
+// Slice a route forward from the user's current position so they are never
+// forced to backtrack to a nearest node behind them, then prepend loc.
+function trimForwardFromUser(waypoints, loc) {
+  if (!waypoints || waypoints.length < 2) return waypoints;
+
+  let bestSegIdx = 0;
+  let bestSegDist = Infinity;
+  let bestRawT = 0;
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    const bx = b.lng - a.lng;
+    const by = b.lat - a.lat;
+    const px = loc.lng - a.lng;
+    const py = loc.lat - a.lat;
+    const lenSq = bx * bx + by * by;
+    const rawT = lenSq > 0 ? (px * bx + py * by) / lenSq : 0;
+    const tClamp = Math.max(0, Math.min(1, rawT));
+    const closestLat = a.lat + tClamp * (b.lat - a.lat);
+    const closestLng = a.lng + tClamp * (b.lng - a.lng);
+    const d = distanceTo(loc.lat, loc.lng, closestLat, closestLng);
+    if (d < bestSegDist) {
+      bestSegDist = d;
+      bestSegIdx = i;
+      bestRawT = rawT;
+    }
+  }
+
+  // If user is already partway along segment A→B (rawT > 0.1), target B
+  // directly instead of forcing them back to A.
+  const startIdx = bestRawT > 0.1
+    ? Math.min(bestSegIdx + 1, waypoints.length - 1)
+    : bestSegIdx;
+
+  return [{ lat: loc.lat, lng: loc.lng }, ...waypoints.slice(startIdx)];
 }
 
 // ── Waypoint interpolation (used only for orb-trail ViroReact rendering) ─────
@@ -172,39 +210,15 @@ export default function ARScreen({ route, navigation }) {
     // ── 1. Try hardcoded human-surveyed route first ───────────────────────
     const hardcoded = getHardcodedRoute(destinationId);
     if (hardcoded && hardcoded.length >= 2) {
-      waypoints = hardcoded;
-
-      // Find the segment the user is closest to and slice from there,
-      // then prepend the user's actual GPS position so the route always
-      // starts from where the user stands (no gate U-turn for users
-      // already inside campus).
-      let bestSegIdx = 0;
-      let bestSegDist = Infinity;
-
-      for (let i = 0; i < waypoints.length - 1; i++) {
-        const a = waypoints[i];
-        const b = waypoints[i + 1];
-        // Closest point on segment to user
-        const bx = (b.lng - a.lng);
-        const by = (b.lat - a.lat);
-        const px = (loc.lng - a.lng);
-        const py = (loc.lat - a.lat);
-        const lenSq = bx * bx + by * by;
-        const rawT = lenSq > 0 ? (px * bx + py * by) / lenSq : 0;
-        const tClamp = Math.max(0, Math.min(1, rawT));
-        const closestLat = a.lat + tClamp * (b.lat - a.lat);
-        const closestLng = a.lng + tClamp * (b.lng - a.lng);
-        const d = distanceTo(loc.lat, loc.lng, closestLat, closestLng);
-        if (d < bestSegDist) { bestSegDist = d; bestSegIdx = i; }
-      }
-
-      waypoints = waypoints.slice(bestSegIdx);
-      waypoints = [{ lat: loc.lat, lng: loc.lng }, ...waypoints];
+      waypoints = trimForwardFromUser(hardcoded, loc);
     } else {
       // ── 2. Fall back to A* on campusGraph ──────────────────────────────
       const startNode = nearestNode(loc.lat, loc.lng);
       const pathIds = aStar(startNode, destinationId);
-      waypoints = pathIds.length > 0 ? getWaypoints(pathIds) : [];
+      const rawWaypoints = pathIds.length > 0 ? getWaypoints(pathIds) : [];
+      waypoints = rawWaypoints.length >= 2
+        ? trimForwardFromUser(rawWaypoints, loc)
+        : rawWaypoints;
     }
 
     if (!waypoints || waypoints.length === 0) {
@@ -354,24 +368,42 @@ export default function ARScreen({ route, navigation }) {
       setIsApproaching(dApp < APPROACHING_DIST && dApp > ARRIVAL_DIST);
     }
 
-    // ── D. Lookahead arrow direction ─────────────────────────────────────
-    // Adaptive lookahead: when GPS is poor, point further ahead along the path
-    // so small position errors (~15m) cause much smaller angular errors.
-    // When GPS is good, 8m gives precise turn guidance at junctions.
-    const lookaheadDist = getLookaheadDist(gpsQuality);
-    const lookahead = getLookaheadPoint(wps, segIdx, lookaheadDist);
-    const bearing = bearingTo(location.lat, location.lng, lookahead.lat, lookahead.lng);
+    // ── D. Intersection-by-intersection arrow direction & dynamic distances ─
+    // Point directly at the next intersection/waypoint (B of active segment)
+    // and advance cleanly as each intersection is reached.
+    const nextNodeIdx = Math.min(segIdx + 1, wps.length - 1);
+    const targetIntersection = wps[nextNodeIdx];
+    const bearing = bearingTo(
+      location.lat,
+      location.lng,
+      targetIntersection.lat,
+      targetIntersection.lng,
+    );
     let angle = bearing - heading;
     if (angle > 180) angle -= 360;
     if (angle < -180) angle += 360;
     setNextAngle(angle);
 
-    // Distance display: show distance to the NEXT node (B of active segment)
-    const nextNodeIdx = Math.min(segIdx + 1, wps.length - 1);
-    setDistToNext(Math.round(distanceTo(
-      location.lat, location.lng,
-      wps[nextNodeIdx].lat, wps[nextNodeIdx].lng,
-    )));
+    // Distance to the next intersection (for the floating green chip)
+    const distNext = distanceTo(
+      location.lat,
+      location.lng,
+      targetIntersection.lat,
+      targetIntersection.lng,
+    );
+    setDistToNext(Math.round(distNext));
+
+    // Dynamic remaining route distance to destination (for the bottom card)
+    let remaining = distNext;
+    for (let i = nextNodeIdx; i < wps.length - 1; i++) {
+      remaining += distanceTo(
+        wps[i].lat,
+        wps[i].lng,
+        wps[i + 1].lat,
+        wps[i + 1].lng,
+      );
+    }
+    setTotalDist(Math.round(remaining));
 
     // ── E. Pre-bend warning ──────────────────────────────────────────────
     if (segIdx < wps.length - 2) {
@@ -391,7 +423,7 @@ export default function ARScreen({ route, navigation }) {
       setIsPreBend(false);
     }
 
-  }, [location, heading, destinationId, indoorStatus, gpsQuality]);
+  }, [location, heading, destinationId, indoorStatus, gpsQuality, routeReady]);
 
   // ── Destination info ──────────────────────────────────────────────────────
   const destBuilding = BUILDINGS[destinationId];
@@ -578,12 +610,12 @@ export default function ARScreen({ route, navigation }) {
         )}
       </View>
 
-      {/* ── Compact bottom info bar ── */}
+      {/* ── Compact bottom info bar (dynamic remaining distance to destination) ── */}
       {!arrived && !isLoading && (
         <View style={s.bottomBar} pointerEvents="none">
           <Text style={s.bottomDestName} numberOfLines={1}>{destName}</Text>
           <Text style={s.bottomDistText}>
-            {distToNext != null ? `${distToNext}m` : '—'}
+            {totalDist != null ? `${totalDist}m` : '—'}
           </Text>
         </View>
       )}
