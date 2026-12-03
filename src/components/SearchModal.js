@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { IconSearch, IconArrowLeft, IconPin } from "./icons/index";
 import BuildingIcon from "./BuildingIcon";
+import RoomLocationCard from "./RoomLocationCard";
 import { BUILDING_LIST } from "../constants/buildings";
 import { ROOM_INDEX } from "../constants/roomIndex";
 
@@ -68,6 +69,8 @@ function search(query) {
 export default function SearchModal({ visible, onClose, onSelect, onSelectRoom }) {
   const [query,   setQuery]   = useState("");
   const [results, setResults] = useState({ buildings: ALL_BUILDINGS, rooms: [] });
+  const [selectedRooms, setSelectedRooms] = useState(null);
+  const [locationCardVisible, setLocationCardVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(H)).current;
   const inputRef  = useRef(null);
 
@@ -103,16 +106,33 @@ export default function SearchModal({ visible, onClose, onSelect, onSelectRoom }
 
   function handleSelectRoom(roomEntry) {
     Keyboard.dismiss();
-    onClose();
+    // Group all rooms with the same name (e.g., multiple "Registrar" locations)
+    const roomsWithSameName = ALL_ROOMS.filter(r => r.room === roomEntry.room);
+    setSelectedRooms(roomsWithSameName);
+    setLocationCardVisible(true);
+  }
+
+  function handleGetDirections(roomEntry) {
     // Find the parent building object
     const building = BUILDING_LIST.find(b => b.id === roomEntry.buildingId);
     if (!building) return;
+    
+    // Close both modals
+    setLocationCardVisible(false);
+    onClose();
+    
+    // Call the appropriate callback
     if (onSelectRoom) {
       onSelectRoom(roomEntry, building);
     } else {
       // Fallback: just navigate to the building
       onSelect(building);
     }
+  }
+
+  function handleCloseLocationCard() {
+    setLocationCardVisible(false);
+    setSelectedRooms(null);
   }
 
   // ── Render a building result ────────────────────────────────────────────────
@@ -284,6 +304,14 @@ export default function SearchModal({ visible, onClose, onSelect, onSelectRoom }
           ItemSeparatorComponent={() => <View style={s.separator} />}
         />
       </Animated.View>
+
+      {/* Room Location Card */}
+      <RoomLocationCard
+        visible={locationCardVisible}
+        rooms={selectedRooms}
+        onClose={handleCloseLocationCard}
+        onGetDirections={handleGetDirections}
+      />
     </Modal>
   );
 }
