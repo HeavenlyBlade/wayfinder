@@ -30,9 +30,11 @@ import {
   Platform,
 } from "react-native";
 import * as Speech from "expo-speech";
+import { Ionicons } from '@expo/vector-icons';
 import { t } from "../constants/i18n";
 import { INDOOR_DIRECTIONS, getDirections, getRoomNames } from "../constants/indoorDirections";
 import { BUILDINGS } from "../constants/buildings";
+import IndoorChatbot from "./IndoorChatbot";
 
 const { width: W } = Dimensions.get("window");
 const GREEN = "#00C853";
@@ -55,7 +57,7 @@ function normalizeFloorKey(label) {
 }
 
 // ── Step 1: Room search ───────────────────────────────────────────────────────
-function StepSearch({ buildingId, lang, onSelect }) {
+function StepSearch({ buildingId, lang, onSelect, onOpenAI }) {
   const [query, setQuery] = useState("");
 
   const allRooms = useMemo(() => getRoomNames(buildingId), [buildingId]);
@@ -71,6 +73,19 @@ function StepSearch({ buildingId, lang, onSelect }) {
   return (
     <View style={s.stepContainer}>
       <Text style={s.stepTitle}>{t("arrival.whatLooking", lang)}</Text>
+
+      {/* AI Assistant Button */}
+      <TouchableOpacity style={s.aiButton} onPress={onOpenAI} activeOpacity={0.8}>
+        <Ionicons name="chatbubble-ellipses" size={20} color="#00C853" />
+        <Text style={s.aiButtonText}>🤖 Ask AI Assistant</Text>
+        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.4)" />
+      </TouchableOpacity>
+
+      <View style={s.dividerContainer}>
+        <View style={s.dividerLine} />
+        <Text style={s.dividerText}>OR</Text>
+        <View style={s.dividerLine} />
+      </View>
 
       {hasData ? (
         <>
@@ -268,6 +283,14 @@ export default function ArrivalPrompt({
   const [step,      setStep]      = useState(1); // 1 = search, 2 = floor, 3 = result
   const [roomName,  setRoomName]  = useState(null);
   const [floorKey,  setFloorKey]  = useState(null);
+  const [aiChatVisible, setAiChatVisible] = useState(false);
+
+  // Get current floor from buildings data
+  const currentFloor = useMemo(() => {
+    const building = BUILDINGS.find(b => b.id === buildingId);
+    // Default to first floor or ground floor
+    return building?.floors?.[0]?.label?.toLowerCase().replace(' ', '') || 'gf';
+  }, [buildingId]);
 
   function reset() {
     setStep(1);
@@ -289,6 +312,14 @@ export default function ArrivalPrompt({
   function handleFloorSelect(_label, key) {
     setFloorKey(key);
     setStep(3);
+  }
+
+  function handleOpenAI() {
+    setAiChatVisible(true);
+  }
+
+  function handleCloseAI() {
+    setAiChatVisible(false);
   }
 
   return (
@@ -322,6 +353,7 @@ export default function ArrivalPrompt({
               buildingId={buildingId}
               lang={lang}
               onSelect={handleRoomSelect}
+              onOpenAI={handleOpenAI}
             />
           )}
           {step === 2 && (
@@ -347,6 +379,14 @@ export default function ArrivalPrompt({
 
         </View>
       </KeyboardAvoidingView>
+
+      {/* AI Chatbot Modal */}
+      <IndoorChatbot
+        visible={aiChatVisible}
+        onClose={handleCloseAI}
+        buildingId={buildingId}
+        currentFloor={currentFloor}
+      />
     </Modal>
   );
 }
@@ -408,6 +448,44 @@ const s = StyleSheet.create({
     fontSize: 17, fontWeight: "900",
     color: "#ffffff",
     marginBottom: 14,
+  },
+
+  // AI Assistant Button
+  aiButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,200,83,0.1)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(0,200,83,0.4)',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 16,
+    gap: 10,
+  },
+  aiButtonText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#00C853',
+  },
+
+  // Divider
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  dividerText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.3)',
   },
 
   // Search
