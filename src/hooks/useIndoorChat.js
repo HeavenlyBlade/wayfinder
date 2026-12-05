@@ -25,12 +25,14 @@ const getApiUrl = () => {
 
 const API_URL = getApiUrl();
 
-export const useIndoorChat = (buildingId, currentFloor) => {
+export const useIndoorChat = (buildingId, currentFloor, standalone = false) => {
   const [messages, setMessages] = useState([
     {
       id: '1',
       role: 'assistant',
-      content: "Hi! I'm your indoor navigation assistant. Ask me about any room or facility in this building, and I'll help you find it! 🗺️",
+      content: standalone 
+        ? "Hi! I'm your indoor navigation assistant. Ask me about any room or building on campus." 
+        : "Hi! I'm your indoor navigation assistant. Ask me about any room or facility in this building, and I'll help you find it! 🗺️",
       timestamp: Date.now(),
     }
   ]);
@@ -72,8 +74,8 @@ export const useIndoorChat = (buildingId, currentFloor) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          building_id: buildingId,
-          floor: currentFloor,
+          building_id: standalone ? null : buildingId,
+          floor: standalone ? null : currentFloor,
           user_message: userMessage.trim(),
           chat_history: chatHistory,
         }),
@@ -113,7 +115,7 @@ export const useIndoorChat = (buildingId, currentFloor) => {
       setMessages(prev => [...prev, errorMsg]);
       setIsLoading(false);
     }
-  }, [buildingId, currentFloor, messages]);
+  }, [buildingId, currentFloor, messages, standalone]);
 
   /**
    * Clear chat history (keep only welcome message)
@@ -122,11 +124,13 @@ export const useIndoorChat = (buildingId, currentFloor) => {
     setMessages([{
       id: '1',
       role: 'assistant',
-      content: "Hi! I'm your indoor navigation assistant. Ask me about any room or facility in this building, and I'll help you find it! 🗺️",
+      content: standalone 
+        ? "Hi! I'm your indoor navigation assistant. Ask me about any room or building on campus." 
+        : "Hi! I'm your indoor navigation assistant. Ask me about any room or facility in this building, and I'll help you find it! 🗺️",
       timestamp: Date.now(),
     }]);
     setError(null);
-  }, []);
+  }, [standalone]);
 
   /**
    * Retry last failed message

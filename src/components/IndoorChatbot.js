@@ -24,10 +24,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useIndoorChat } from '../hooks/useIndoorChat';
 import { BUILDINGS } from '../constants/buildings';
 
-const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor }) => {
+const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone = false }) => {
   const [inputText, setInputText] = useState('');
   const scrollViewRef = useRef(null);
-  const { messages, isLoading, sendMessage } = useIndoorChat(buildingId, currentFloor);
+  const { messages, isLoading, sendMessage } = useIndoorChat(buildingId, currentFloor, standalone);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -41,6 +41,32 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor }) => {
   // Get building name
   const building = BUILDINGS.find(b => b.id === buildingId);
   const buildingName = building?.name || 'Building';
+  
+  // Header subtitle based on mode
+  const headerSubtitle = standalone ? 'Campus-wide Assistant' : buildingName;
+
+  // Building quick actions for standalone mode
+  const renderQuickActions = () => {
+    if (!standalone || messages.length > 1) return null;
+    
+    return (
+      <View style={styles.quickActionsContainer}>
+        <Text style={styles.quickActionsTitle}>Quick Access</Text>
+        <View style={styles.buildingChipsRow}>
+          {BUILDINGS.map((bldg) => (
+            <TouchableOpacity
+              key={bldg.id}
+              style={styles.buildingChip}
+              onPress={() => sendMessage(`Tell me about ${bldg.name}`)}
+              disabled={isLoading}
+            >
+              <Text style={styles.buildingChipText}>{bldg.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   const handleSend = () => {
     if (inputText.trim() && !isLoading) {
@@ -70,7 +96,7 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor }) => {
             <Ionicons name="chatbubble-ellipses" size={24} color="#10b981" />
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>Indoor Assistant</Text>
-              <Text style={styles.headerSubtitle}>{buildingName}</Text>
+              <Text style={styles.headerSubtitle}>{headerSubtitle}</Text>
             </View>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -90,6 +116,9 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor }) => {
             contentContainerStyle={styles.messagesContent}
             onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
           >
+            {/* Quick Actions for Standalone Mode */}
+            {renderQuickActions()}
+
             {messages.map((message) => (
               <View key={message.id}>
                 <View
@@ -311,6 +340,40 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: '#1f2937',
+  },
+  quickActionsContainer: {
+    marginBottom: 16,
+    padding: 12,
+    backgroundColor: '#262626',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  quickActionsTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9ca3af',
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  buildingChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  buildingChip: {
+    backgroundColor: '#1f2937',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#10b981',
+  },
+  buildingChipText: {
+    color: '#10b981',
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
 

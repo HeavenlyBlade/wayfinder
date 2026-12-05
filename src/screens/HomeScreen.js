@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
+import { Ionicons } from '@expo/vector-icons';
 import {
   IconSearch,
   IconCompass,
@@ -17,13 +18,14 @@ import {
 } from "../components/icons/index";
 import SearchModal from "../components/SearchModal";
 import BuildingIcon from "../components/BuildingIcon";
+import IndoorChatbot from "../components/IndoorChatbot";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { QUICK_DESTINATIONS } from "../constants/buildings";
 import { useSettings } from "../context/SettingsContext";
 import { t } from "../constants/i18n";
 
-const GREEN  = "#00C853";
+const GREEN = "#00C853";
 const { width: W, height: H } = Dimensions.get("window");
 
 // ── Tutorial steps ────────────────────────────────────────────────────────────
@@ -160,7 +162,8 @@ const STATUS_CHIPS = (lang) => [
 
 // ── Main screen ───────────────────────────────────────────────────────────────
 export default function HomeScreen({ navigation }) {
-  const [searchVisible,   setSearchVisible]   = useState(false);
+  const [searchVisible, setSearchVisible] = useState(false);
+  const [indoorChatVisible, setIndoorChatVisible] = useState(false);
   const [showTutorial, setShowTutorial] = useState(null);
   const { settings } = useSettings();
   const lang = settings?.language ?? "en";
@@ -177,14 +180,14 @@ export default function HomeScreen({ navigation }) {
       try {
         subscription = await Location.watchPositionAsync(
           { accuracy: Location.Accuracy.BestForNavigation },
-          () => {}
+          () => { }
         );
-      } catch (_) {}
+      } catch (_) { }
     })();
     return () => {
       try {
         if (subscription) subscription.remove();
-      } catch (_) {}
+      } catch (_) { }
     };
   }, []);
 
@@ -264,6 +267,19 @@ export default function HomeScreen({ navigation }) {
             </View>
           </TouchableOpacity>
 
+          {/* Indoor AI Assistant CTA */}
+          <TouchableOpacity
+            style={s.aiCTA}
+            onPress={() => setIndoorChatVisible(true)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="chatbubble-ellipses" size={28} color="#fff" />
+            <View style={{ flex: 1 }}>
+              <Text style={s.aiCTATitle}>Ask Indoor Assistant</Text>
+              <Text style={s.aiCTASub}>Find any room or facility</Text>
+            </View>
+          </TouchableOpacity>
+
           {/* Quick destinations */}
           <Text style={s.sectionLabel}>{t('home.quickDest', lang)}</Text>
           <View style={s.grid}>
@@ -305,12 +321,19 @@ export default function HomeScreen({ navigation }) {
           navigation.navigate("Map", {
             openBuilding: building.id,
             openRoom: {
-              room:       roomEntry.room,
-              floor:      roomEntry.floor,
+              room: roomEntry.room,
+              floor: roomEntry.floor,
               floorLabel: roomEntry.floorLabel,
             },
           });
         }}
+      />
+
+      {/* Indoor AI Chatbot Modal */}
+      <IndoorChatbot
+        visible={indoorChatVisible}
+        onClose={() => setIndoorChatVisible(false)}
+        standalone={true}
       />
     </View>
   );
@@ -430,7 +453,7 @@ const ts = StyleSheet.create({
 // ── Home screen styles ────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#071209" },
-  scroll:    { flex: 1, paddingHorizontal: 16 },
+  scroll: { flex: 1, paddingHorizontal: 16 },
 
   // Header
   header: {
@@ -510,10 +533,25 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 20,
+    marginBottom: 12,
   },
   navCTATitle: { fontSize: 15, fontWeight: "900", color: "#071209" },
-  navCTASub:   { fontSize: 11, color: "rgba(7,18,9,0.6)", marginTop: 2 },
+  navCTASub: { fontSize: 11, color: "rgba(7,18,9,0.6)", marginTop: 2 },
+
+  // AI Assistant CTA
+  aiCTA: {
+    backgroundColor: "#8b5cf6",
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 20,
+    width: "90%",
+    alignSelf: "center",
+  },
+  aiCTATitle: { fontSize: 15, fontWeight: "900", color: "#fff" },
+  aiCTASub: { fontSize: 11, color: "rgba(255,255,255,0.7)", marginTop: 2 },
 
   // Section label
   sectionLabel: {
