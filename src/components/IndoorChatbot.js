@@ -1,8 +1,10 @@
 /**
  * WAYFINDER — Indoor AI Chatbot Component
- * 
- * Full-screen chat modal for indoor navigation assistance.
- * Provides conversational AI guidance for finding rooms and facilities.
+ *
+ * Full-screen modal assistant styled with WAYFINDER's dark-forest & emerald
+ * design system (colors.background #071209, colors.surface #0d1a10, #00C853).
+ * Supports both standalone campus-wide Q&A (HomeScreen) and building-scoped
+ * guidance (BuildingCard / ArrivalPrompt).
  */
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -23,13 +25,52 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useIndoorChat } from '../hooks/useIndoorChat';
 import { BUILDINGS } from '../constants/buildings';
+import { colors, radius } from '../constants/theme';
 
-const INDOOR_BUILDING_IDS = ['main_building', 'new_building', 'ea_tower', 'sr_building', 'kitchen_hall', 'ibed'];
+const INDOOR_BUILDING_IDS = [
+  'main_building',
+  'new_building',
+  'ea_tower',
+  'sr_building',
+  'kitchen_hall',
+  'ibed',
+];
 
-const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone = false, onNavigateToBuilding }) => {
+const STANDALONE_STARTERS = [
+  'Where is the Registrar?',
+  'Where is the Library?',
+  'Where is the Dental Clinic?',
+  'Where is the Admission Office?',
+];
+
+function getBuildingStarters(buildingId, currentFloor) {
+  const floorPart = currentFloor ? ` on ${currentFloor.toUpperCase()}` : '';
+  const starters = [
+    `What rooms are${floorPart || ' here'}?`,
+    'Where is the nearest Comfort Room?',
+    'Show me all facilities',
+  ];
+  if (buildingId === 'ea_tower') {
+    starters.push('Where are the stairs?');
+  }
+  return starters;
+}
+
+const IndoorChatbot = ({
+  visible,
+  onClose,
+  buildingId,
+  currentFloor,
+  standalone = false,
+  onNavigateToBuilding,
+}) => {
   const [inputText, setInputText] = useState('');
   const scrollViewRef = useRef(null);
-  const { messages, isLoading, sendMessage } = useIndoorChat(buildingId, currentFloor, standalone);
+  const { messages, isLoading, sendMessage, clearChat, retry } = useIndoorChat(
+    buildingId,
+    currentFloor,
+    standalone,
+  );
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -38,38 +79,17 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
         scrollViewRef.current?.scrollToEnd({ animated: true });
       }, 100);
     }
-  }, [messages]);
+  }, [messages, isLoading]);
 
-  // Get building name (BUILDINGS is a keyed object, not an array)
+  // BUILDINGS is a keyed dictionary object, not an array
   const building = buildingId ? BUILDINGS[buildingId] : null;
   const buildingName = building?.name || 'Building';
-  const indoorBuildings = INDOOR_BUILDING_IDS.map(id => BUILDINGS[id]).filter(Boolean);
-  
-  // Header subtitle based on mode
-  const headerSubtitle = standalone ? 'Campus-wide Assistant' : buildingName;
+  const indoorBuildings = INDOOR_BUILDING_IDS.map((id) => BUILDINGS[id]).filter(Boolean);
 
-  // Building quick actions for standalone mode
-  const renderQuickActions = () => {
-    if (!standalone || messages.length > 1) return null;
-    
-    return (
-      <View style={styles.quickActionsContainer}>
-        <Text style={styles.quickActionsTitle}>Quick Access</Text>
-        <View style={styles.buildingChipsRow}>
-          {indoorBuildings.map((bldg) => (
-            <TouchableOpacity
-              key={bldg.id}
-              style={styles.buildingChip}
-              onPress={() => sendMessage(`Tell me about ${bldg.name}`)}
-              disabled={isLoading}
-            >
-              <Text style={styles.buildingChipText}>{bldg.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-    );
-  };
+  const floorBadge = !standalone && currentFloor ? ` · ${currentFloor.toUpperCase()}` : '';
+  const headerSubtitle = standalone
+    ? 'Campus-wide Guide'
+    : `${buildingName}${floorBadge}`;
 
   const handleSend = () => {
     if (inputText.trim() && !isLoading) {
@@ -85,6 +105,8 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
     }
   };
 
+  const showEmptyStarters = messages.length === 1 && !isLoading;
+
   return (
     <Modal
       visible={visible}
@@ -93,100 +115,215 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
       statusBarTranslucent
     >
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        {/* Header */}
+        {/* ── Header ── */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Ionicons name="chatbubble-ellipses" size={24} color="#10b981" />
+            <View style={styles.headerIconWrap}>
+              <Ionicons name="sparkles" size={18} color={colors.primary} />
+            </View>
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>Indoor Assistant</Text>
-              <Text style={styles.headerSubtitle}>{headerSubtitle}</Text>
+              <Text style={styles.headerSubtitle} numberOfLines={1}>
+                {headerSubtitle}
+              </Text>
             </View>
           </View>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Ionicons name="close" size={28} color="#fff" />
-          </TouchableOpacity>
+
+          <View style={styles.headerActions}>
+            {messages.length > 1 && (
+              <TouchableOpacity
+                onPress={clearChat}
+                style={styles.iconBtn}
+                disabled={isLoading}
+                accessibilityLabel="Clear conversation"
+              >
+                <Ionicons name="refresh" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.iconBtn}
+              accessibilityLabel="Close assistant"
+            >
+              <Ionicons name="close" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
           style={styles.keyboardAvoid}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+          keyboardVerticalOffset={0}
         >
-          {/* Messages */}
+          {/* ── Messages ── */}
           <ScrollView
             ref={scrollViewRef}
             style={styles.messagesContainer}
             contentContainerStyle={styles.messagesContent}
+            keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
           >
-            {/* Quick Actions for Standalone Mode */}
-            {renderQuickActions()}
+            {messages.map((message, index) => {
+              const isUser = message.role === 'user';
+              const isLast = index === messages.length - 1;
 
-            {messages.map((message) => (
-              <View key={message.id}>
-                <View
-                  style={[
-                    styles.messageBubble,
-                    message.role === 'user' ? styles.userBubble : styles.aiBubble,
-                  ]}
-                >
-                  <Text
+              return (
+                <View key={message.id} style={styles.msgGroup}>
+                  {!isUser && (
+                    <View style={styles.aiLabelRow}>
+                      <View style={styles.aiDot} />
+                      <Text style={styles.aiLabel}>WAYFINDER AI</Text>
+                    </View>
+                  )}
+
+                  <View
                     style={[
-                      styles.messageText,
-                      message.role === 'user' ? styles.userText : styles.aiText,
+                      styles.messageBubble,
+                      isUser ? styles.userBubble : styles.aiBubble,
+                      message.isError && styles.errorBubble,
                     ]}
                   >
-                    {message.content}
-                  </Text>
-                </View>
-
-                {/* Direct Navigate CTA in standalone mode when a building is identified */}
-                {standalone && onNavigateToBuilding && message.role === 'assistant' && message.suggestedBuildingId && BUILDINGS[message.suggestedBuildingId] && (
-                  <TouchableOpacity
-                    style={styles.navActionBtn}
-                    onPress={() => onNavigateToBuilding(message.suggestedBuildingId)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="navigate" size={16} color="#071209" />
-                    <Text style={styles.navActionText}>
-                      Navigate to {BUILDINGS[message.suggestedBuildingId].name}
+                    <Text
+                      style={[
+                        styles.messageText,
+                        isUser ? styles.userText : styles.aiText,
+                      ]}
+                    >
+                      {message.content}
                     </Text>
-                  </TouchableOpacity>
-                )}
+                  </View>
 
-                {/* Quick Reply Suggestions */}
-                {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && (
-                  <View style={styles.suggestionsContainer}>
-                    {message.suggestions.map((suggestion, idx) => (
+                  {/* Retry action on failed response */}
+                  {message.isError && isLast && (
+                    <TouchableOpacity
+                      style={styles.retryBtn}
+                      onPress={retry}
+                      disabled={isLoading}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="reload" size={14} color={colors.warning} />
+                      <Text style={styles.retryText}>Tap to Retry</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {/* Direct Navigate CTA in standalone mode when a building is identified */}
+                  {standalone &&
+                    onNavigateToBuilding &&
+                    !isUser &&
+                    message.suggestedBuildingId &&
+                    BUILDINGS[message.suggestedBuildingId] && (
                       <TouchableOpacity
-                        key={idx}
-                        style={styles.suggestionChip}
-                        onPress={() => handleSuggestionPress(suggestion)}
-                        disabled={isLoading}
+                        style={styles.navActionBtn}
+                        onPress={() => onNavigateToBuilding(message.suggestedBuildingId)}
+                        activeOpacity={0.85}
                       >
-                        <Text style={styles.suggestionText}>{suggestion}</Text>
+                        <Ionicons name="navigate" size={15} color={colors.primaryText} />
+                        <Text style={styles.navActionText}>
+                          Navigate to {BUILDINGS[message.suggestedBuildingId].name}
+                        </Text>
+                        <Ionicons name="arrow-forward" size={14} color={colors.primaryText} />
                       </TouchableOpacity>
-                    ))}
+                    )}
+
+                  {/* Quick reply suggestions (only on the latest AI reply) */}
+                  {!isUser &&
+                    isLast &&
+                    message.suggestions &&
+                    message.suggestions.length > 0 && (
+                      <View style={styles.suggestionsContainer}>
+                        {message.suggestions.map((suggestion, idx) => (
+                          <TouchableOpacity
+                            key={idx}
+                            style={styles.suggestionChip}
+                            onPress={() => handleSuggestionPress(suggestion)}
+                            disabled={isLoading}
+                            activeOpacity={0.75}
+                          >
+                            <Text style={styles.suggestionText}>{suggestion}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                </View>
+              );
+            })}
+
+            {/* ── Initial Starter Cards ── */}
+            {showEmptyStarters && (
+              <View style={styles.startersSection}>
+                {standalone ? (
+                  <>
+                    <View style={styles.starterCard}>
+                      <Text style={styles.starterTitle}>Explore by Building</Text>
+                      <View style={styles.chipsWrap}>
+                        {indoorBuildings.map((bldg) => (
+                          <TouchableOpacity
+                            key={bldg.id}
+                            style={styles.buildingChip}
+                            onPress={() => sendMessage(`Tell me about ${bldg.name}`)}
+                            activeOpacity={0.75}
+                          >
+                            <Text style={styles.buildingChipText}>{bldg.name}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.starterCard}>
+                      <Text style={styles.starterTitle}>Popular Questions</Text>
+                      <View style={styles.chipsWrap}>
+                        {STANDALONE_STARTERS.map((q) => (
+                          <TouchableOpacity
+                            key={q}
+                            style={styles.suggestionChip}
+                            onPress={() => handleSuggestionPress(q)}
+                            activeOpacity={0.75}
+                          >
+                            <Text style={styles.suggestionText}>{q}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.starterCard}>
+                    <Text style={styles.starterTitle}>Try Asking About {buildingName}</Text>
+                    <View style={styles.chipsWrap}>
+                      {getBuildingStarters(buildingId, currentFloor).map((q) => (
+                        <TouchableOpacity
+                          key={q}
+                          style={styles.suggestionChip}
+                          onPress={() => handleSuggestionPress(q)}
+                          activeOpacity={0.75}
+                        >
+                          <Text style={styles.suggestionText}>{q}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   </View>
                 )}
               </View>
-            ))}
+            )}
 
-            {/* Loading Indicator */}
+            {/* ── Typing Indicator ── */}
             {isLoading && (
               <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color="#10b981" />
-                <Text style={styles.loadingText}>AI is typing...</Text>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.loadingText}>Finding directions…</Text>
               </View>
             )}
           </ScrollView>
 
-          {/* Input Area */}
+          {/* ── Input Bar ── */}
           <View style={styles.inputContainer}>
             <TextInput
               style={styles.input}
-              placeholder="Ask about any room or facility..."
-              placeholderTextColor="#6b7280"
+              placeholder={
+                standalone
+                  ? 'Ask where any room or office is…'
+                  : `Ask about ${buildingName}…`
+              }
+              placeholderTextColor={colors.textSecondary}
               value={inputText}
               onChangeText={setInputText}
               onSubmitEditing={handleSend}
@@ -196,14 +333,18 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
               editable={!isLoading}
             />
             <TouchableOpacity
-              style={[styles.sendButton, (!inputText.trim() || isLoading) && styles.sendButtonDisabled]}
+              style={[
+                styles.sendButton,
+                (!inputText.trim() || isLoading) && styles.sendButtonDisabled,
+              ]}
               onPress={handleSend}
               disabled={!inputText.trim() || isLoading}
+              activeOpacity={0.85}
             >
               <Ionicons
                 name="send"
-                size={20}
-                color={!inputText.trim() || isLoading ? '#6b7280' : '#fff'}
+                size={18}
+                color={!inputText.trim() || isLoading ? colors.textMuted : colors.primaryText}
               />
             </TouchableOpacity>
           </View>
@@ -216,7 +357,7 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -224,30 +365,56 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#262626',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#333',
+    borderBottomColor: colors.borderGreen,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    marginRight: 10,
+  },
+  headerIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,200,83,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(0,200,83,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerText: {
-    marginLeft: 12,
+    marginLeft: 10,
+    flex: 1,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#fff',
+    fontSize: 16,
+    fontWeight: '900',
+    color: colors.textPrimary,
+    letterSpacing: 0.2,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#9ca3af',
-    marginTop: 2,
+    color: colors.primary,
+    fontWeight: '600',
+    marginTop: 1,
   },
-  closeButton: {
-    padding: 4,
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   keyboardAvoid: {
     flex: 1,
@@ -257,156 +424,206 @@ const styles = StyleSheet.create({
   },
   messagesContent: {
     padding: 16,
-    paddingBottom: 8,
+    paddingBottom: 12,
+  },
+  msgGroup: {
+    marginBottom: 12,
+  },
+  aiLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 5,
+    marginLeft: 4,
+  },
+  aiDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+  },
+  aiLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.textSecondary,
+    letterSpacing: 0.8,
   },
   messageBubble: {
-    maxWidth: '80%',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    marginBottom: 12,
+    maxWidth: '86%',
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: radius.lg,
   },
   userBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     borderBottomRightRadius: 4,
   },
   aiBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: '#262626',
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.borderGreen,
     borderBottomLeftRadius: 4,
   },
+  errorBubble: {
+    borderColor: 'rgba(255,85,85,0.45)',
+    backgroundColor: 'rgba(255,85,85,0.08)',
+  },
   messageText: {
-    fontSize: 15,
+    fontSize: 14,
     lineHeight: 20,
   },
   userText: {
-    color: '#fff',
+    color: colors.primaryText,
+    fontWeight: '700',
   },
   aiText: {
-    color: '#e5e7eb',
+    color: colors.textPrimary,
   },
-  suggestionsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-    marginLeft: 4,
-  },
-  suggestionChip: {
-    backgroundColor: '#1f2937',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    marginRight: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#10b981',
-  },
-  suggestionText: {
-    color: '#10b981',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  loadingContainer: {
+  retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#262626',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    marginBottom: 12,
-  },
-  loadingText: {
-    color: '#9ca3af',
-    fontSize: 14,
-    marginLeft: 8,
-    fontStyle: 'italic',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#262626',
-    borderTopWidth: 1,
-    borderTopColor: '#333',
-  },
-  input: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    paddingTop: 10,
-    color: '#fff',
-    fontSize: 15,
-    maxHeight: 100,
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,193,7,0.12)',
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: 'rgba(255,193,7,0.35)',
   },
-  sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#10b981',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  sendButtonDisabled: {
-    backgroundColor: '#1f2937',
-  },
-  quickActionsContainer: {
-    marginBottom: 16,
-    padding: 12,
-    backgroundColor: '#262626',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  quickActionsTitle: {
+  retryText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#9ca3af',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  buildingChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  buildingChip: {
-    backgroundColor: '#1f2937',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#10b981',
-  },
-  buildingChipText: {
-    color: '#10b981',
-    fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
+    color: colors.warning,
   },
   navActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 16,
-    marginBottom: 10,
+    borderRadius: radius.full,
+    marginTop: 8,
     gap: 6,
   },
   navActionText: {
-    color: '#071209',
+    color: colors.primaryText,
     fontSize: 13,
     fontWeight: '800',
+  },
+  suggestionsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  startersSection: {
+    gap: 12,
+    marginTop: 4,
+  },
+  starterCard: {
+    padding: 14,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  starterTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.textSecondary,
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  buildingChip: {
+    backgroundColor: 'rgba(0,200,83,0.12)',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(0,200,83,0.35)',
+  },
+  buildingChipText: {
+    color: colors.primary,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  suggestionChip: {
+    backgroundColor: colors.surfaceHigh,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderGreen,
+  },
+  suggestionText: {
+    color: colors.textPrimary,
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.borderGreen,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    borderBottomLeftRadius: 4,
+    marginBottom: 12,
+    gap: 8,
+  },
+  loadingText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontStyle: 'italic',
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderGreen,
+    gap: 8,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: colors.background,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    color: colors.textPrimary,
+    fontSize: 14,
+    maxHeight: 100,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sendButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendButtonDisabled: {
+    backgroundColor: colors.surfaceHigh,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
 });
 

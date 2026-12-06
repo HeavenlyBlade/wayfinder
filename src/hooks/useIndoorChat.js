@@ -94,7 +94,8 @@ export const useIndoorChat = (buildingId, currentFloor, standalone = false) => {
       const errorMsg = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: "Sorry, I'm having trouble right now. Please try again or ask a staff member for help.",
+        content: "Sorry, I'm having trouble right now. Please check your connection and try again.",
+        isError: true,
         timestamp: Date.now(),
       };
       
