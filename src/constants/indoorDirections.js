@@ -2064,6 +2064,112 @@ export const INDOOR_DIRECTIONS = {
 
   }, // end kitchen_hall
 
+  // ── IBED BUILDING ──────────────────────────────────────────────────────────
+  // Single-story gateway building (1F only) with 3 entrances:
+  //   "passage"    — From New Building indoor passage
+  //   "entrance_1" — Inside campus, exiting near chapel
+  //   "entrance_2" — Inside campus, exiting through bottom entrance
+  // ───────────────────────────────────────────────────────────────────────────
+  ibed: {
+
+    "IBED Library": {
+      "1f": {
+        passage: "You're almost there! From the passage entrance, the IBED Library is immediately on your side near the AVR.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway past the AVR. The IBED Library is at the far end near the passage.",
+        entrance_2: "From entrance 2, walk through the right-path hallway, then head toward the passage entrance. The IBED Library is near the passage on your side past the classrooms.",
+      },
+    },
+
+    "IBED Audio Visual Room": {
+      "1f": {
+        passage: "You're almost there! From the passage entrance, walk down the long hallway. The AVR is ahead on your side.",
+        entrance_1: "From entrance 1 near the chapel, the AVR is immediately on your side at the start of the long hallway.",
+        entrance_2: "From entrance 2, walk through the right-path hallway, then head toward entrance 1. The AVR is at the far end near entrance 1.",
+      },
+    },
+
+    "Comfort Room (Male)": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway past the AVR. The Male Comfort Room is ahead on your side.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway. The Male Comfort Room is ahead past the AVR.",
+        entrance_2: "From entrance 2, walk through the right-path hallway, then head toward entrance 1. The Male Comfort Room is in that direction past the classrooms.",
+      },
+    },
+
+    "Comfort Room (Female)": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway past the AVR. The Female Comfort Room is ahead near the Male Comfort Room.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway. The Female Comfort Room is ahead past the AVR and Male Comfort Room.",
+        entrance_2: "From entrance 2, walk through the right-path hallway, then head toward entrance 1. The Female Comfort Room is in that direction past the classrooms.",
+      },
+    },
+
+    "Grade 12 STEM B": {
+      "1f": {
+        passage: "From the passage entrance, walk a short distance. Grade 12 STEM B is on your side near the Library.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway. Grade 12 STEM B is ahead on your side past the AVR.",
+        entrance_2: "From entrance 2, walk through the right-path hallway past the Faculty Room, then continue toward the passage. Grade 12 STEM B is ahead on your side.",
+      },
+    },
+
+    "Grade 12 STEM A": {
+      "1f": {
+        passage: "From the passage entrance, walk down past the Library. Grade 12 STEM A is ahead on your side.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway past the AVR. Grade 12 STEM A is further ahead on your side.",
+        entrance_2: "From entrance 2, walk through the right-path hallway past the Faculty Room. Grade 12 STEM A is ahead on your side before the Computer Room.",
+      },
+    },
+
+    "Grade 12 ABM / HE": {
+      "1f": {
+        passage: "From the passage entrance, walk down past the Library and Grade 12 STEM A. Grade 12 ABM / HE is ahead on your side.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway past the AVR and Grade 12 STEM classrooms. Grade 12 ABM / HE is further ahead on your side.",
+        entrance_2: "From entrance 2, walk through the right-path hallway past the Faculty Room and Grade 12 STEM A. Grade 12 ABM / HE is ahead on your side.",
+      },
+    },
+
+    "Grade 12 HUMMS": {
+      "1f": {
+        passage: "From the passage entrance, walk down past the Library and all the STEM and ABM classrooms. Grade 12 HUMMS is ahead on your side before the Computer Room.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway past the AVR and all the Grade 12 classrooms. Grade 12 HUMMS is further ahead on your side before the Computer Room.",
+        entrance_2: "From entrance 2, walk through the right-path hallway past the Faculty Room. Grade 12 HUMMS is ahead on your side before the Computer Room.",
+      },
+    },
+
+    "Computer Room": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway past all the Grade 12 classrooms. The Computer Room is near the end on your side before the Chemistry Lab.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway to the far end past all classrooms. The Computer Room is ahead on your side near the Chemistry Lab area.",
+        entrance_2: "From entrance 2, walk through the right-path hallway past the Faculty Room. The Computer Room is ahead on your side near the Chemistry Lab.",
+      },
+    },
+
+    "Chemistry Lab": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway to the far end past all classrooms and the Computer Room. The Chemistry Lab is at the bottom area near the Registrars Office.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway to the very end. The Chemistry Lab is at the bottom area near entrance 2.",
+        entrance_2: "From entrance 2, walk a short distance through the hallway. The Chemistry Lab is ahead near the Registrars Office.",
+      },
+    },
+
+    "IBED Registrars Office": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway to the far end past all classrooms. The IBED Registrars Office is at the bottom center area near entrance 2.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway all the way to the end. The IBED Registrars Office is at the bottom center near entrance 2.",
+        entrance_2: "From entrance 2, the IBED Registrars Office is nearby in the center area between entrance 2 and the Chemistry Lab.",
+      },
+    },
+
+    "Faculty Room": {
+      "1f": {
+        passage: "From the passage entrance, walk down the long hallway to the far end past all classrooms and labs. The Faculty Room is at the bottom area near entrance 2.",
+        entrance_1: "From entrance 1 near the chapel, walk down the long hallway all the way to the end. The Faculty Room is at the bottom area near entrance 2.",
+        entrance_2: "From entrance 2, the Faculty Room is immediately visible at the entrance before you enter the right-path hallway.",
+      },
+    },
+
+  }, // end ibed
+
 }; // end INDOOR_DIRECTIONS
 
 // ─────────────────────────────────────────────────────────────────────────────
