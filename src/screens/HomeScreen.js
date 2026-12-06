@@ -334,6 +334,10 @@ export default function HomeScreen({ navigation }) {
         visible={indoorChatVisible}
         onClose={() => setIndoorChatVisible(false)}
         standalone={true}
+        onNavigateToBuilding={(bId) => {
+          setIndoorChatVisible(false);
+          navigation.navigate("Map", { openBuilding: bId });
+        }}
       />
     </View>
   );

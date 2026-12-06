@@ -12,6 +12,7 @@ import BuildingIcon from "./BuildingIcon";
 import { distanceTo } from "../utils/arMath";
 import { NODES } from "../constants/campusGraph";
 import FloorBrowser from "./FloorBrowser";
+import IndoorChatbot from "./IndoorChatbot";
 import { useSettings } from "../context/SettingsContext";
 import { t } from "../constants/i18n";
 import BuildingImagePreview from "./BuildingImagePreview";
@@ -53,6 +54,7 @@ export default function BuildingCard({ building, userLocation, onClose, onNaviga
   const { settings } = useSettings();
   const lang = settings?.language ?? "en";
   const [floorBrowserVisible, setFloorBrowserVisible] = useState(false);
+  const [aiChatVisible, setAiChatVisible] = useState(false);
 
   useEffect(() => {
     // Reset and re-animate whenever the selected building changes
@@ -148,15 +150,24 @@ export default function BuildingCard({ building, userLocation, onClose, onNaviga
 
         {/* Action buttons */}
         <View style={s.actions}>
-          {/* View Floors — only shown when floor data exists */}
+          {/* View Floors + Ask AI row — shown when floor data exists */}
           {building.floors?.length > 0 && (
-            <TouchableOpacity
-              style={s.btnFloors}
-              onPress={() => setFloorBrowserVisible(true)}
-              activeOpacity={0.85}
-            >
-              <Text style={s.btnFloorsText}>{t('map.viewFloors', lang)}</Text>
-            </TouchableOpacity>
+            <View style={s.actionsRow}>
+              <TouchableOpacity
+                style={[s.btnFloors, { flex: 1 }]}
+                onPress={() => setFloorBrowserVisible(true)}
+                activeOpacity={0.85}
+              >
+                <Text style={s.btnFloorsText}>{t('map.viewFloors', lang)}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.btnAskAI, { flex: 1 }]}
+                onPress={() => setAiChatVisible(true)}
+                activeOpacity={0.85}
+              >
+                <Text style={s.btnAskAIText}>Ask AI</Text>
+              </TouchableOpacity>
+            </View>
           )}
 
           {/* Navigate + Close row */}
@@ -184,6 +195,14 @@ export default function BuildingCard({ building, userLocation, onClose, onNaviga
         building={building}
         visible={floorBrowserVisible}
         onClose={() => setFloorBrowserVisible(false)}
+      />
+
+      {/* Building-scoped Indoor AI Chatbot */}
+      <IndoorChatbot
+        visible={aiChatVisible}
+        onClose={() => setAiChatVisible(false)}
+        buildingId={building.id}
+        standalone={false}
       />
     </Animated.View>
   );
@@ -282,6 +301,19 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: colors.primary,
+  },
+  btnAskAI: {
+    backgroundColor: "rgba(139,92,246,0.14)",
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.35)",
+  },
+  btnAskAIText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#c4b5fd",
   },
   btnPrimary: {
     flex: 1,

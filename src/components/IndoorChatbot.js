@@ -24,7 +24,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useIndoorChat } from '../hooks/useIndoorChat';
 import { BUILDINGS } from '../constants/buildings';
 
-const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone = false }) => {
+const INDOOR_BUILDING_IDS = ['main_building', 'new_building', 'ea_tower', 'sr_building', 'kitchen_hall', 'ibed'];
+
+const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone = false, onNavigateToBuilding }) => {
   const [inputText, setInputText] = useState('');
   const scrollViewRef = useRef(null);
   const { messages, isLoading, sendMessage } = useIndoorChat(buildingId, currentFloor, standalone);
@@ -38,9 +40,10 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
     }
   }, [messages]);
 
-  // Get building name
-  const building = BUILDINGS.find(b => b.id === buildingId);
+  // Get building name (BUILDINGS is a keyed object, not an array)
+  const building = buildingId ? BUILDINGS[buildingId] : null;
   const buildingName = building?.name || 'Building';
+  const indoorBuildings = INDOOR_BUILDING_IDS.map(id => BUILDINGS[id]).filter(Boolean);
   
   // Header subtitle based on mode
   const headerSubtitle = standalone ? 'Campus-wide Assistant' : buildingName;
@@ -53,7 +56,7 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
       <View style={styles.quickActionsContainer}>
         <Text style={styles.quickActionsTitle}>Quick Access</Text>
         <View style={styles.buildingChipsRow}>
-          {BUILDINGS.map((bldg) => (
+          {indoorBuildings.map((bldg) => (
             <TouchableOpacity
               key={bldg.id}
               style={styles.buildingChip}
@@ -136,6 +139,20 @@ const IndoorChatbot = ({ visible, onClose, buildingId, currentFloor, standalone 
                     {message.content}
                   </Text>
                 </View>
+
+                {/* Direct Navigate CTA in standalone mode when a building is identified */}
+                {standalone && onNavigateToBuilding && message.role === 'assistant' && message.suggestedBuildingId && BUILDINGS[message.suggestedBuildingId] && (
+                  <TouchableOpacity
+                    style={styles.navActionBtn}
+                    onPress={() => onNavigateToBuilding(message.suggestedBuildingId)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="navigate" size={16} color="#071209" />
+                    <Text style={styles.navActionText}>
+                      Navigate to {BUILDINGS[message.suggestedBuildingId].name}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 {/* Quick Reply Suggestions */}
                 {message.role === 'assistant' && message.suggestions && message.suggestions.length > 0 && (
@@ -374,6 +391,22 @@ const styles = StyleSheet.create({
     color: '#10b981',
     fontSize: 13,
     fontWeight: '600',
+  },
+  navActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#10b981',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 16,
+    marginBottom: 10,
+    gap: 6,
+  },
+  navActionText: {
+    color: '#071209',
+    fontSize: 13,
+    fontWeight: '800',
   },
 });
 

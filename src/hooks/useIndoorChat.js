@@ -6,24 +6,9 @@
  */
 
 import { useState, useCallback } from 'react';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
+import { API_BASE } from '../constants/api';
 
-// Get API URL from environment or use defaults
-const getApiUrl = () => {
-  const apiUrl = Constants.expoConfig?.extra?.apiUrl;
-  
-  if (apiUrl) return apiUrl;
-  
-  // Fallback URLs based on platform
-  if (Platform.OS === 'android') {
-    return __DEV__ ? 'http://10.0.2.2:8000' : 'https://wayfinder-backend-woad.vercel.app';
-  } else {
-    return __DEV__ ? 'http://localhost:8000' : 'https://wayfinder-backend-woad.vercel.app';
-  }
-};
-
-const API_URL = getApiUrl();
+const API_URL = API_BASE;
 
 export const useIndoorChat = (buildingId, currentFloor, standalone = false) => {
   const [messages, setMessages] = useState([
@@ -94,6 +79,7 @@ export const useIndoorChat = (buildingId, currentFloor, standalone = false) => {
         role: 'assistant',
         content: data.reply,
         suggestions: data.suggestions || [],
+        suggestedBuildingId: data.suggested_building_id || null,
         timestamp: Date.now(),
       };
 

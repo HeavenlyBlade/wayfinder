@@ -287,7 +287,7 @@ export default function ArrivalPrompt({
 
   // Get current floor from buildings data
   const currentFloor = useMemo(() => {
-    const building = BUILDINGS.find(b => b.id === buildingId);
+    const building = BUILDINGS[buildingId];
     // Default to first floor or ground floor
     return building?.floors?.[0]?.label?.toLowerCase().replace(' ', '') || 'gf';
   }, [buildingId]);
