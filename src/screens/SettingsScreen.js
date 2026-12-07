@@ -147,44 +147,19 @@ export default function SettingsScreen({ navigation }) {
             <View style={s.divider} />
             <ChevronItem
               icon={<IconInfo size={18} color="rgba(255,255,255,0.5)" />}
-              name="Replay Map Tutorial"
-              sub="Show the campus map guide again"
+              name="Replay Home Tutorial"
+              sub="Show the dashboard guide again"
               onPress={() => {
                 Alert.alert(
-                  "Replay Map Tutorial",
-                  "The campus map guide will appear next time you open the map.",
+                  "Replay Home Tutorial",
+                  "The home dashboard guide will appear next time you open the app.",
                   [
                     { text: "Cancel", style: "cancel" },
                     {
                       text: "Reset",
                       onPress: async () => {
-                        await AsyncStorage.removeItem("wayfinder_map_tutorial_v1");
-                        Alert.alert("Done", "Map tutorial will appear on your next visit to the map.");
-                      },
-                    },
-                  ]
-                );
-              }}
-            />
-            <View style={s.divider} />
-            <ChevronItem
-              icon={<IconInfo size={18} color="rgba(255,255,255,0.5)" />}
-              name={t("settings.tutorial", lang)}
-              sub={t("settings.tutorial.sub", lang)}
-              onPress={() => {
-                Alert.alert(
-                  t("settings.tutorial.title", lang),
-                  t("settings.tutorial.body", lang),
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: t("settings.tutorial.reset", lang),
-                      onPress: async () => {
                         await AsyncStorage.removeItem("wayfinder_home_tutorial_v3");
-                        Alert.alert(
-                          t("settings.tutorial.done", lang),
-                          t("settings.tutorial.doneMsg", lang),
-                        );
+                        Alert.alert("Done", "Home tutorial will appear on your next visit to the dashboard.");
                       },
                     },
                   ]
